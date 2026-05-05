@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="quirk.ee — hardware design studio">
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="quirk.ee">
+    <meta property="og:description" content="quirk.ee — hardware design studio">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://quirk.ee">
+    <meta property="og:image" content="https://quirk.ee/preview.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="quirk.ee">
+
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="quirk.ee">
+    <meta name="twitter:description" content="quirk.ee — hardware design studio">
+    <meta name="twitter:image" content="https://quirk.ee/preview.png">
+
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect fill='%23050308' width='100' height='100'/><circle cx='50' cy='50' r='35' fill='none' stroke='%239966ff' stroke-width='8'/></svg>" type="image/svg+xml">
+    <title>quirk.ee</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { width: 100%; height: 100dvh; overflow: hidden; background: #050308; font-family: 'Inter', sans-serif; }
+        canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+
+        #bottom {
+            position: fixed;
+            bottom: 1.4rem;
+            left: 0; right: 0;
+            display: flex;
+            justify-content: space-between;
+            padding: 0 1.6rem;
+            z-index: 20;
+            pointer-events: none;
+        }
+        #bottom a {
+            pointer-events: auto;
+            color: rgba(255,255,255,0.82);
+            font-size: .72rem;
+            font-weight: 500;
+            text-decoration: none;
+            letter-spacing: .02em;
+            padding: .38rem .82rem;
+            border-radius: 99px;
+            background: rgba(0,0,0,0.32);
+            backdrop-filter: blur(12px) saturate(1.4);
+            -webkit-backdrop-filter: blur(12px) saturate(1.4);
+            border: 1px solid rgba(255,255,255,0.12);
+            transition: background .2s, color .2s;
+            cursor: pointer;
+        }
+        @media (max-width: 640px) {
+            #bottom {
+                bottom: 1rem;
+                padding: 0 1rem;
+            }
+            #bottom a {
+                font-size: .9rem;
+                padding: .5rem 1rem;
+            }
+        }
+        #bottom a:hover {
+            background: rgba(0,0,0,0.52);
+            color: #fff;
+        }
+
+        #site-link {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, 48px);
+            z-index: 20;
+            display: none;
+            color: rgba(255,255,255,0.72);
+            font-size: .82rem;
+            font-weight: 500;
+            text-decoration: none;
+            padding: .38rem .82rem;
+            border-radius: 99px;
+            background: rgba(0,0,0,0.28);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255,255,255,0.14);
+            transition: background .2s, color .2s;
+        }
+        #site-link:hover { background: rgba(0,0,0,0.5); color: #fff; }
+        body.about #site-link { display: block; }
+    </style>
+</head>
+<body>
+
+
+<div id="bottom">
+    <a href="mailto:max@is.quirk.ee">Want an @is.quirk.ee email address?</a>
+    <a id="hit-what" href="#">What is this</a>
+</div>
+<a id="site-link" href="https://pisanvs.cl" target="_blank" rel="noopener">Made by Max Morel Pisano ↗</a>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// ── Shaders ───────────────────────────────────────────────────────────────────
+
+// Background: animated gradient blobs with grain
+const BG_VERT = `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const BG_FRAG = `
+precision mediump float;
+uniform float uTime;
+uniform vec2  uRes;
+
+float hash(vec2 p) {
+    p = fract(p * vec2(234.34, 435.345));
+    p += dot(p, p + 34.23);
+    return fract(p.x * p.y);
+}
+
+void main() {
+    vec2 uv = gl_FragCoord.xy / uRes;
+    float t = uTime * 0.5; // fast movement
+    
+    float size = 0.1;
+
+    // 7 small independent blobs, wide orbits, all different speeds
+    vec2 p1 = vec2(0.50 + sin(t * 1.30) * 0.42, 0.50 + cos(t * 0.97) * 0.38);
+    vec2 p2 = vec2(0.50 + cos(t * 1.07) * 0.44, 0.50 + sin(t * 1.51) * 0.36);
+    vec2 p3 = vec2(0.50 + sin(t * 0.79) * 0.40, 0.50 + cos(t * 1.23) * 0.40);
+    vec2 p4 = vec2(0.50 + cos(t * 1.61) * 0.38, 0.50 + sin(t * 0.83) * 0.42);
+    vec2 p5 = vec2(0.50 + sin(t * 0.61) * 0.46, 0.50 + cos(t * 1.41) * 0.34);
+    vec2 p6 = vec2(0.50 + cos(t * 1.19) * 0.42, 0.50 + sin(t * 0.71) * 0.44);
+    vec2 p7 = vec2(0.50 + sin(t * 1.73) * 0.35, 0.50 + cos(t * 0.53) * 0.46);
+
+    // Small tight blobs (high falloff = small radius)
+    float w1 = exp(-length(uv - p1) * 5.5);
+    float w2 = exp(-length(uv - p2) * 5.5);
+    float w3 = exp(-length(uv - p3) * 6.0);
+    float w4 = exp(-length(uv - p4) * 5.0);
+    float w5 = exp(-length(uv - p5) * 6.5);
+    float w6 = exp(-length(uv - p6) * 5.5);
+    float w7 = exp(-length(uv - p7) * 6.0);
+    float maxW = max(max(max(w1,w2),max(w3,w4)),max(max(w5,w6),w7));
+    float total = w1+w2+w3+w4+w5+w6+w7 + 1e-5;
+
+    // Highly saturated distinct colors — max variance
+    vec3 c1 = vec3(1.00, 0.10, 0.05); // scarlet red
+    vec3 c2 = vec3(1.00, 0.80, 0.00); // golden yellow
+    vec3 c3 = vec3(0.00, 0.95, 0.80); // cyan
+    vec3 c4 = vec3(0.05, 0.20, 1.00); // electric blue
+    vec3 c5 = vec3(1.00, 0.35, 0.00); // orange
+    vec3 c6 = vec3(0.00, 0.70, 0.55); // teal
+    vec3 c7 = vec3(0.00, 0.80, 0.30); // green
+
+    vec3 blob = (c1*w1 + c2*w2 + c3*w3 + c4*w4 + c5*w5 + c6*w6 + c7*w7) / total;
+
+    vec3 base = vec3(0.8, 0.8, 1) * 0.01; // subtle off-white background
+    vec3 color = mix(base, blob, smoothstep(0.02, 0.30, maxW));
+
+    color += (hash(uv + fract(uTime * 0.31)) - 0.5) * 0.05;
+
+    gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+}`;
+
+// Display quad (renders the bgRT texture fullscreen)
+const QUAD_VERT = `
+varying vec2 vUv;
+void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+const QUAD_FRAG = `
+precision mediump float;
+varying vec2 vUv;
+uniform sampler2D uTex;
+void main() { gl_FragColor = texture2D(uTex, vUv); }`;
+
+// Glass blob — screen-space refraction + liquid spring physics
+const BLOB_VERT = `
+precision highp float;
+varying vec3 vN;
+varying vec3 vV;
+varying float vDef;
+uniform float uTime;
+uniform vec2  uMouse;      // spring-smoothed mouse (NDC)
+uniform float uStrength;   // spring-driven deformation amplitude 0..1
+
+void main() {
+    vN = normalize(normalMatrix * normal);
+    vec3 n = normalize(position);
+
+    // Directional stretch: pull vertices aligned with mouse direction outward
+    // mouseWorld: approximate 3D direction toward mouse cursor
+    vec3 mouseDir = normalize(vec3(uMouse * 1.4, 0.6));
+    float alignment = dot(n, mouseDir);
+
+    // Sigmoid-shaped pull — only vertices on the "mouse side" are affected
+    float pull = smoothstep(0.0, 1.0, alignment) * pow(max(alignment, 0.0), 1.2);
+    float mDef = pull * uStrength * 0.75;
+
+    // Organic surface wave (always present, subtle)
+    float wave =
+        sin(n.x * 4.1 + uTime * 0.82) * cos(n.y * 3.7 + uTime * 0.68) * 0.028 +
+        cos(n.z * 3.3 + uTime * 1.05) * sin(n.x * 3.0 + uTime * 0.61) * 0.016;
+
+    vDef = mDef + abs(wave);
+
+    vec3 displaced = position * (1.0 + mDef + wave);
+    vec4 mvPos = modelViewMatrix * vec4(displaced, 1.0);
+    vV = -mvPos.xyz;
+    gl_Position = projectionMatrix * mvPos;
+}`;
+
+const BLOB_FRAG = `
+precision highp float;
+varying vec3 vN;
+varying vec3 vV;
+varying float vDef;
+uniform float     uTime;
+uniform sampler2D uBg;
+uniform vec2      uRes;
+
+void main() {
+    vec3 N = normalize(vN);
+    vec3 V = normalize(vV);
+    float NdV = clamp(dot(N, V), 0.0, 1.0);
+
+    // Schlick Fresnel
+    float fresnel = 0.1 * pow(1.0 - NdV, 4.5);
+
+    // Refraction (IOR air→glass ≈ 0.667)
+    vec3 refV = refract(-V, N, 0.567);
+
+    // Screen-space UV for background sampling
+    vec2 scUV = gl_FragCoord.xy / uRes;
+
+    // Refraction: small offset so the lens distorts locally, not from far away
+    float str = 0.01 + vDef * 1.125;
+    float r = texture2D(uBg, clamp(scUV + refV.xy * str * 1.00, 0.001, 0.999)).r;
+    float g = texture2D(uBg, clamp(scUV + refV.xy * str * 0.75, 0.001, 0.999)).g;
+    float b = texture2D(uBg, clamp(scUV + refV.xy * str * 0.75, 0.001, 0.999)).b;
+    vec3 refracted = vec3(r, g, b);
+
+    // Rim tint (subtle purple-blue at edges)
+    vec3 rim = mix(vec3(0.62, 0.42, 1.0), vec3(0.42, 0.72, 1.0), N.y * 0.5 + 0.5);
+
+    // Compose: refracted bg at center, rim at edges
+    vec3 color = refracted;
+    color = mix(color, rim, fresnel * 0.42);
+
+    gl_FragColor = vec4(color, 1.0);
+}`;
+
+// ── Setup ─────────────────────────────────────────────────────────────────────
+
+let W = window.innerWidth, H = window.innerHeight;
+const DPR = Math.min(devicePixelRatio, 2);
+// Physical pixel size — matches gl_FragCoord space
+let PW = W * DPR, PH = H * DPR;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+renderer.setSize(W, H);
+renderer.setPixelRatio(DPR);
+document.body.appendChild(renderer.domElement);
+
+const bgRT = new THREE.WebGLRenderTarget(PW, PH, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat
+});
+
+// ── Background scene (orthographic, renders to bgRT) ──────────────────────────
+
+const bgScene = new THREE.Scene();
+const bgCam   = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+const bgUniforms = { uTime: { value: 0 }, uRes: { value: new THREE.Vector2(PW, PH) } };
+const bgMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({ vertexShader: BG_VERT, fragmentShader: BG_FRAG, uniforms: bgUniforms })
+);
+bgScene.add(bgMesh);
+
+// ── All text lives in bgRT so the blob refracts everything ───────────────────
+
+function makeTextPlane(canvasW, canvasH, drawFn, orthoW, orthoH, x, y) {
+    const tc = document.createElement('canvas');
+    tc.width = canvasW; tc.height = canvasH;
+    const ctx = tc.getContext('2d');
+    drawFn(ctx, tc.width, tc.height);
+    const tex = new THREE.CanvasTexture(tc);
+    const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(orthoW, orthoH),
+        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, alphaTest: 0.01 })
+    );
+    mesh.position.set(x, y, -0.05);
+    bgScene.add(mesh);
+    return { mesh, tex, tc, ctx };
+}
+
+// Helper: scale canvas width to ortho x units preserving aspect
+function cw(pct) { return pct * 2; }
+function ch(canvasW, canvasH, orthoW) { return orthoW * (W / H) * (canvasH / canvasW); }
+
+// 1. quirk.ee title (centered)
+const titleW = cw(0.38), titleH = ch(1400, 240, titleW);
+const titleObj = makeTextPlane(1400, 240, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = '700 152px "Inter","Helvetica Neue",Arial,sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = 18;
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.fillText('quirk.ee', w / 2, h / 2);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fillText('quirk.ee', w / 2, h / 2);
+}, titleW, titleH, 0, 0);
+
+// 2. About panel (hidden by default, toggled)
+const aboutW = cw(0.36), aboutH = ch(1200, 300, aboutW);
+const aboutObj = makeTextPlane(1200, 300, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+}, aboutW, aboutH, 0, 0);
+aboutObj.mesh.visible = false;
+
+function drawAbout(visible) {
+    const { ctx, tc, tex } = aboutObj;
+    ctx.clearRect(0, 0, tc.width, tc.height);
+    if (visible) {
+        ctx.font = '400 32px "Inter","Helvetica Neue",Arial,sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        const words = 'quirk.ee is a placeholder for what will eventually become a hardware design studio. Its creator is still finishing school — but not for much longer.'.split(' ');
+        let line = '', y = 20, maxW = tc.width - 60;
+        for (const word of words) {
+            const test = line + (line ? ' ' : '') + word;
+            if (ctx.measureText(test).width > maxW && line) {
+                ctx.fillText(line, tc.width / 2, y); y += 48; line = word;
+            } else { line = test; }
+        }
+        if (line) ctx.fillText(line, tc.width / 2, y);
+        y += 64;
+        ctx.font = '500 30px "Inter","Helvetica Neue",Arial,sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+    }
+    tex.needsUpdate = true;
+    aboutObj.mesh.visible = visible;
+}
+
+// Toggle: hide title, show about
+let aboutMode = false;
+document.getElementById('hit-what').addEventListener('click', (e) => {
+    e.preventDefault();
+    aboutMode = !aboutMode;
+    titleObj.mesh.visible = !aboutMode;
+    drawAbout(aboutMode);
+    document.body.classList.toggle('about', aboutMode);
+});
+
+// ── Main scene ────────────────────────────────────────────────────────────────
+
+const mainScene = new THREE.Scene();
+const camera    = new THREE.PerspectiveCamera(55, W / H, 0.1, 100);
+camera.position.z = 5.5;
+
+// Fullscreen quad — displays bgRT as background
+const bgQuad = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+        vertexShader: QUAD_VERT,
+        fragmentShader: QUAD_FRAG,
+        uniforms: { uTex: { value: bgRT.texture } },
+        depthTest: false,
+        depthWrite: false
+    })
+);
+bgQuad.renderOrder = -1;
+mainScene.add(bgQuad);
+
+// Glass blob
+const blobUniforms = {
+    uTime:     { value: 0 },
+    uMouse:    { value: new THREE.Vector2(0, 0) },
+    uStrength: { value: 0 },
+    uBg:       { value: bgRT.texture },
+    uRes:      { value: new THREE.Vector2(PW, PH) }
+};
+const blob = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(1.15, 6),
+    new THREE.ShaderMaterial({
+        vertexShader: BLOB_VERT,
+        fragmentShader: BLOB_FRAG,
+        uniforms: blobUniforms,
+        transparent: true,
+        depthWrite: false
+    })
+);
+mainScene.add(blob);
+
+// ── Events ────────────────────────────────────────────────────────────────────
+
+const mouse = new THREE.Vector2(0, 0);
+
+// Spring physics for liquid blob response
+const spring = {
+    mx: 0, my: 0,   // smoothed mouse position
+    vx: 0, vy: 0,   // velocity of spring
+    str: 0,          // current deformation strength
+    sv:  0,          // strength spring velocity
+};
+
+window.addEventListener('mousemove', e => {
+    mouse.x =  (e.clientX / W) * 2 - 1;
+    mouse.y = -(e.clientY / H) * 2 + 1;
+});
+// ── Mobile: accelerometer with calibrated zero point ──────────────────────────
+const isMobile = 'ontouchstart' in window;
+
+if (isMobile) {
+    let orient0 = null; // calibrated zero {beta, gamma}
+
+    function applyOrientation(beta, gamma) {
+        if (!orient0) orient0 = { beta, gamma };
+
+        // Dynamic recalibration: if tilt exceeds ±45° from zero, shift zero point
+        let db = beta  - orient0.beta;
+        let dg = gamma - orient0.gamma;
+        if (db >  45) orient0.beta  = beta  - 45;
+        if (db < -45) orient0.beta  = beta  + 45;
+        if (dg >  45) orient0.gamma = gamma - 45;
+        if (dg < -45) orient0.gamma = gamma + 45;
+
+        db = beta  - orient0.beta;
+        dg = gamma - orient0.gamma;
+
+        mouse.x = Math.max(-1, Math.min(1,  dg / 45));
+        mouse.y = Math.max(-1, Math.min(1, -db / 45));
+    }
+
+    function attachOrientation() {
+        window.addEventListener('deviceorientation', e => {
+            if (e.beta == null || e.gamma == null) return;
+            applyOrientation(e.beta, e.gamma);
+        });
+    }
+
+    // iOS 13+ requires permission — attempt silently on first touch
+    window.addEventListener('touchstart', function tryPermission() {
+        window.removeEventListener('touchstart', tryPermission);
+        if (typeof DeviceOrientationEvent !== 'undefined' &&
+            typeof DeviceOrientationEvent.requestPermission === 'function') {
+            DeviceOrientationEvent.requestPermission()
+                .then(state => { if (state === 'granted') attachOrientation(); })
+                .catch(() => {}); // silently fall back to touch
+        } else {
+            attachOrientation();
+        }
+    }, { once: true });
+
+    // Fallback: touchmove still works if orientation isn't available
+    window.addEventListener('touchmove', e => {
+        e.preventDefault();
+        const t = e.touches[0];
+        mouse.x =  (t.clientX / W) * 2 - 1;
+        mouse.y = -(t.clientY / H) * 2 + 1;
+    }, { passive: false });
+}
+
+// Block ctrl+scroll zoom and keyboard zoom shortcuts on desktop
+window.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+window.addEventListener('keydown', e => {
+    if (e.ctrlKey && (e.key === '+' || e.key === '-' || e.key === '=')) e.preventDefault();
+});
+
+window.addEventListener('resize', () => location.reload());
+
+// ── Render loop ───────────────────────────────────────────────────────────────
+
+function animate() {
+    requestAnimationFrame(animate);
+    const t = performance.now() * 0.001;
+
+    bgUniforms.uTime.value   = t;
+    blobUniforms.uTime.value = t;
+
+    // ── Spring physics — liquid blob follows mouse ────────────────────────────
+    const STIFFNESS = 0.08;
+    const DAMPING   = 0.70;
+    spring.vx += (mouse.x - spring.mx) * STIFFNESS;
+    spring.vy += (mouse.y - spring.my) * STIFFNESS;
+    spring.vx *= DAMPING;
+    spring.vy *= DAMPING;
+    spring.mx += spring.vx;
+    spring.my += spring.vy;
+
+    // Move blob: limit travel to ±1.4 world units so it stays visible
+    blob.position.x = spring.mx * 4;
+    blob.position.y = spring.my * 4;
+
+    // Deformation strength: grows with velocity (stretch during movement), decays to sphere
+    const speed = Math.sqrt(spring.vx * spring.vx + spring.vy * spring.vy);
+    spring.sv += (speed * 7.0 - spring.str) * 0.06;
+    spring.sv *= 0.80;
+    spring.str += spring.sv;
+    spring.str = Math.max(0, Math.min(spring.str, 1.4));
+
+    // Pass velocity direction as mouse deformation axis
+    const vLen = Math.sqrt(spring.vx * spring.vx + spring.vy * spring.vy) + 1e-6;
+    blobUniforms.uMouse.value.set(spring.vx / vLen, spring.vy / vLen);
+    blobUniforms.uStrength.value = spring.str;
+
+    // Subtle auto-rotation
+    blob.rotation.x += 0.0005;
+    blob.rotation.y += 0.0008;
+
+    // Pass 1: render background → texture
+    renderer.setRenderTarget(bgRT);
+    renderer.render(bgScene, bgCam);
+
+    // Pass 2: render full frame (background quad + glass blob)
+    renderer.setRenderTarget(null);
+    renderer.render(mainScene, camera);
+}
+
+animate();
+
+</script>
+</body>
+</html>
